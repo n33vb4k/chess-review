@@ -1,0 +1,13 @@
+# Build output
+.build/
+build/
+DerivedData/
+*.xcodeproj/
+xcuserdata/
+.swiftpm/
+Packages/ReviewCore/Package.resolved
+
+# Stockfish networks are ~75 MB: fetched by scripts/fetch-nnue.sh, never committed
+*.nnue
+
+.DS_Store
