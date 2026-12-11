@@ -1,0 +1,74 @@
+# Learning log
+
+A running diary of what was built, in order, and the ideas behind each step. Newest at the bottom.
+
+---
+
+## 2026-12-11: v1, from nothing to a working review
+
+### 1. Picking the libraries before writing code
+Read the source of the two libraries before committing to them:
+- `chesskit-swift` (rules, PGN, FEN) and `chesskit-engine` (Stockfish wrapper).
+- Pinned **exact versions** (0.17.0 / 0.7.0). Pre-1.0 libraries can break their API in
+  any release, so "latest" would mean surprise breakage.
+- Found a quirk by reading the code: the engine wrapper defaults to one thread
+  (`min(1, …)` where `max` was intended). We pass the core count explicitly.
+
+**Lesson:** reading a dependency's source for 10 minutes is cheap insurance.
+
+### 2. Core logic first, as a testable package
+Wrote `ReviewCore` with tests *before* any UI. The first test run caught a real
+misunderstanding: a fork test expected −9 (a queen) but got −10, because the knight
+also captured a pawn on f7. The code was right and the test was wrong, so the test was
+fixed. Tests check your mental model, not just the code.
+
+Concepts:
+- **FEN** = a position as text. **SAN** = human notation (`Nf3`). **UCI** = engine
+  notation (`g1f3`). The app converts between them constantly.
+- **Normalise at the boundary:** engines report scores from the side-to-move's view.
+  Convert to White's view once, when the data enters, and nothing downstream has to
+  think about it.
+- **Pure functions** (`ReviewBuilder.build`): same input, same output, no I/O, so they
+  are trivial to test.
+
+### 3. Wrapping a message-based engine in async/await
+Stockfish talks over text streams (UCI): you send `go depth 16`, then lines come back
+over time until `bestmove`. `StockfishEvaluator` (an `actor`) turns that into
+`try await analyse(fen:)`:
+one reader task consumes all responses; each request parks a `CheckedContinuation`; on
+`bestmove` the reader resumes it. A timeout resumes it with an error if the engine dies.
+
+**Pattern name:** bridging callback/stream APIs to structured concurrency.
+
+### 4. The 0% bug
+First run: progress stuck at 0%. Instead of guessing, turned on engine logging and read
+the output. The engine *was* working, just 20× slow: Debug builds don't optimise C++.
+Fix: run Release builds (ADR 0006).
+
+**Lesson:** when something "hangs", find out whether it's dead or slow before
+changing anything. Logs answer that in a minute.
+
+### 5. UI: state in, pixels out
+- `BoardView` draws from a `BoardState` value (FEN, last move, arrows, badge), so the
+  board has no logic of its own.
+- **Piece tracking** gives each piece a stable id across positions (same piece, same
+  square, same id; otherwise the nearest piece of that type moved there), so SwiftUI
+  animates moves as slides. That makes engine lines readable.
+- Value-based navigation (`[Route]`) keeps "where am I" in one array, which makes
+  jumping straight to a screen easy (used for screenshots).
+
+### 6. The "why" feature
+Two fixes after looking at real output in the simulator:
+- The key moment picked a *recapture* (largest capture) instead of the move where you
+  lose material. It now ranks by movement in the direction of the outcome.
+- The line buttons were below the fold, so they moved up under the headline.
+
+**Lesson:** look at the real screen with real data. Both bugs passed the unit tests.
+
+---
+
+## Ideas for next time
+- Tap a point on the eval graph to jump to that move.
+- Live analysis: make your own moves on the board and have the engine evaluate them.
+- "Your common mistakes" across saved games (would need ADR 0007 revisited).
+- Opening names ("Italian Game") from a small ECO table, and a "Book" grade.
