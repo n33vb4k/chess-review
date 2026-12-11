@@ -12,6 +12,7 @@ public enum MoveClassifier {
     public var inaccuracy = 10.0
     public var mistake = 20.0    // at or above this → Blunder
     public var onlyMoveGap = 10.0 // second-best must be this much worse for "Great"
+    public var missedMateMax = 5  // missing a forced mate this short is always flagged
   }
   public static let thresholds = Thresholds()
 
@@ -58,6 +59,13 @@ public enum MoveClassifier {
       c = .miss
     }
 
+    // Missed mate: win% hardly moves when you're already crushing (100% → 97%), so the
+    // normal thresholds would call this "Good". But a short forced mate is exactly the
+    // kind of thing you want pointed out, so it's always at least a Miss.
+    if !playedBest, missedShortMate(input), ![.mistake, .blunder].contains(c) {
+      c = .miss
+    }
+
     if playedBest && isOnlyGoodMove(input, winBefore: winBefore) && !isRecapture(input) {
       c = .great
     }
@@ -65,6 +73,14 @@ public enum MoveClassifier {
       c = .brilliant
     }
     return Output(classification: c, winBefore: winBefore, winAfter: winAfter, loss: loss, accuracy: accuracy)
+  }
+
+  /// You had a forced mate in ≤ `missedMateMax` and the move you played doesn't keep one.
+  static func missedShortMate(_ input: Input) -> Bool {
+    let side = input.ply.side
+    guard let n = input.before.score.mateIn(for: side), n <= thresholds.missedMateMax else { return false }
+    if case .gameOver(let winner) = input.evalAfter, winner == side { return false }  // you mated anyway
+    return input.evalAfter.mateIn(for: side) == nil
   }
 
   /// "Great" = the best move was the *only* good move: the runner-up is much worse.

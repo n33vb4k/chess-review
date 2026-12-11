@@ -189,3 +189,36 @@ struct KeyMomentTests {
     #expect(key.side == .white)
   }
 }
+
+@Suite("Missed mates")
+struct MissedMateTests {
+  // White has Ra8# (back-rank mate) but plays Ra7 instead. Still totally winning.
+  let before = "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1"
+  let after = "6k1/R4ppp/8/8/8/8/8/6K1 b - - 1 1"
+
+  func review(evalAfter: Score) -> (MoveClassifier.Output, Explanation) {
+    let ply = Ply(index: 0, moveNumber: 1, side: .white, san: "Ra7", uci: "a1a7", fenBefore: before, fenAfter: after)
+    let beforeAnalysis = PositionAnalysis(lines: [EngineLine(score: .mate(1), pv: ["a1a8"])], depth: 18)
+    let afterAnalysis = PositionAnalysis(lines: [EngineLine(score: evalAfter, pv: ["g8f8"])], depth: 18)
+    let out = MoveClassifier.classify(.init(ply: ply, before: beforeAnalysis, evalAfter: evalAfter,
+                                            previousPly: nil, previousClassification: nil))
+    let ex = Explainer.explain(.init(ply: ply, classification: out.classification,
+                                     before: beforeAnalysis, after: afterAnalysis, evalAfter: evalAfter))
+    return (out, ex)
+  }
+
+  @Test func missingMateWhileStillWinningIsAMiss() {
+    let (out, ex) = review(evalAfter: .cp(1200))
+    #expect(out.loss < 5)                       // win% barely moved…
+    #expect(out.classification == .miss)        // …but it's still flagged
+    #expect(ex.headline == "Ra7 misses a chance")
+    #expect(ex.reasons.contains("You had checkmate in one here and missed it."))
+    #expect(ex.reasons.contains("Better was Ra8#. It's checkmate."))
+    #expect(ex.bestLine?.summary == "This line ends in checkmate for you.")
+  }
+
+  @Test func slowerMateIsNotAMiss() {
+    let (out, _) = review(evalAfter: .mate(3))
+    #expect(out.classification != .miss)
+  }
+}
