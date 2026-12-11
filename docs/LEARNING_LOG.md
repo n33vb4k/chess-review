@@ -67,6 +67,23 @@ Two fixes after looking at real output in the simulator:
 
 ---
 
+## 2026-12-11: missed checkmates
+
+**Question:** "Will it tell me if I missed a mate?" Only sometimes, it turned out. If you
+were still crushing afterwards, win% barely moved (100% → 97%), so the move was graded
+*Good* and the mate was never mentioned.
+
+**Fix:** a special rule on top of the win% thresholds: missing a forced mate in ≤ 5 is
+always at least a *Miss*, and the explanation says "You had checkmate in one here and
+missed it. Better was Ra8#." (ADR 0004 updated.)
+
+**Lesson:** a single metric (win%) is a good default but has blind spots at the
+extremes. When a metric disagrees with what a human cares about, add an explicit,
+tested rule instead of bending the thresholds for everyone. The test reproduces the exact
+case (back-rank mate missed while +12) so the gap can't quietly come back.
+
+---
+
 ## Ideas for next time
 - Tap a point on the eval graph to jump to that move.
 - Live analysis: make your own moves on the board and have the engine evaluate them.

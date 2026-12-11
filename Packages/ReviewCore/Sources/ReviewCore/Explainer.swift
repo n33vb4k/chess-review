@@ -83,7 +83,9 @@ public enum Explainer {
         : "This allows a forced checkmate in \(n) moves.")
     }
     if let n = input.before.score.mateIn(for: you), input.evalAfter.mateIn(for: you) == nil {
-      reasons.append("You had a forced checkmate in \(n) here and let it slip.")
+      reasons.append(n == 1
+        ? "You had checkmate in one here and missed it."
+        : "You had a forced checkmate in \(n) here and missed it.")
     }
 
     // 2. Tactical explanation of the opponent's reply, confirmed by the engine line.
@@ -95,10 +97,11 @@ public enum Explainer {
     // 3. What you should have done, and what it achieves.
     if let best = bestLine, let first = best.steps.first {
       var s = "Better was \(first.san)."
-      if let net = best.steps.last?.materialSwing, net > 0 {
+      // Mate beats material: say that first.
+      if let n = input.before.score.mateIn(for: you) {
+        s += n == 1 ? " It's checkmate." : " It leads to a forced checkmate in \(n)."
+      } else if let net = best.steps.last?.materialSwing, net > 0 {
         s += " " + best.summary
-      } else if let n = input.before.score.mateIn(for: you) {
-        s += " It leads to mate in \(n)."
       }
       reasons.append(s)
     }

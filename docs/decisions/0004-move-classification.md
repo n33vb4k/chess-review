@@ -26,6 +26,10 @@ Extra rules:
   cheaply (a sacrifice), while you're not losing and not already completely winning.
 - **Miss**: a mistake or blunder right after the opponent erred, where you're still
   OK: you didn't punish their error.
+- **Missed mate → Miss** (added after v1): if you had a forced mate in ≤ 5 and your
+  move doesn't keep one, it's at least a Miss. Win% alone can't see this: going from
+  "mate in 2" to "+12" only drops ~3 win%, which would otherwise be graded *Good*.
+  A slower mate still counts as fine.
 
 Per-move accuracy is `103.1668 · e^(−0.04354 · loss) − 3.1669`. Game accuracy is the
 average of the arithmetic and harmonic means, so a single blunder weighs more.
