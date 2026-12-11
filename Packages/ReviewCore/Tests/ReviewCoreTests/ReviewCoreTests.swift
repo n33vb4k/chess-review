@@ -174,3 +174,18 @@ struct ReviewTests {
     #expect(ex.reasons.contains { $0.contains("you lose a knight") })
   }
 }
+
+@Suite("Key moment")
+struct KeyMomentTests {
+  @Test func keyMomentIsTheLossNotTheRecapture() throws {
+    // Black (you) plays ...Nd4?; White takes e5 with the knight later. The key moment must
+    // be a move where Black loses material, never Black's own recapture.
+    let fen = "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3"
+    let line = try #require(LineNarrator.narrate(
+      fen: fen, uci: ["c6d4", "f3d4", "e5d4", "c4f7"], you: .black))
+    #expect(line.steps.last?.materialSwing == -1)
+    let keys = line.steps.filter { $0.isKeyMoment }
+    let key = try #require(keys.first)
+    #expect(key.side == .white)
+  }
+}

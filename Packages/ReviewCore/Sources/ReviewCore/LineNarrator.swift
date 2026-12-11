@@ -109,16 +109,24 @@ public enum LineNarrator {
     return last
   }
 
-  /// The key moment is the step where the biggest single material change (or mate) happens.
+  /// The key moment is the single move that matters most *for the line's outcome*:
+  /// in a line where you end up losing material, the biggest drop against you, not
+  /// whichever capture happened to be largest (that's often just a recapture).
   static func markKeyMoment(_ steps: inout [LineStep], you: Side) {
-    var best: (index: Int, size: Int)?
+    if steps.last?.narration.hasSuffix("Checkmate.") == true {
+      steps[steps.count - 1].isKeyMoment = true
+      return
+    }
+    let net = steps.last?.materialSwing ?? 0
+    var best: (index: Int, score: Int)?
     var previous = 0
     for step in steps {
-      let size = abs(step.materialSwing - previous)
-      if size > 0, size >= (best?.size ?? 0) { best = (step.index, size) }
+      let delta = step.materialSwing - previous
+      // Rank by movement in the direction of the final result.
+      let score = net < 0 ? -delta : net > 0 ? delta : abs(delta)
+      if score > 0, score >= (best?.score ?? 0) { best = (step.index, score) }
       previous = step.materialSwing
     }
-    if steps.last?.narration.hasSuffix("Checkmate.") == true { best = (steps.count - 1, 100) }
     if let best { steps[best.index].isKeyMoment = true }
   }
 

@@ -146,7 +146,7 @@ public enum Explainer {
 
     // Otherwise, point at the key moment in the line.
     if reasons.isEmpty, let key = line.steps.first(where: \.isKeyMoment), key.index > 1 {
-      reasons.append("The point comes \(key.index + 1) moves into the line: \(key.narration)")
+      reasons.append("The damage comes \(key.index) moves later: \(key.narration)")
     }
     return reasons
   }
