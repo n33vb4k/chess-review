@@ -1,0 +1,4 @@
+// Shared settings. Personal signing settings live in Local.xcconfig (not committed),
+// so regenerating the project with XcodeGen never wipes your Apple ID team.
+PRODUCT_BUNDLE_IDENTIFIER = local.chessreview.app
+#include? "Local.xcconfig"

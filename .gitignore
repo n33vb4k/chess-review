@@ -11,3 +11,4 @@ Packages/ReviewCore/Package.resolved
 *.nnue
 
 .DS_Store
+Config/Local.xcconfig
