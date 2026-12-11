@@ -43,7 +43,7 @@ struct HomeView: View {
     .sheet(isPresented: $showSettings) { SettingsView() }
     .onAppear { if analysing == nil, path.isEmpty { analysing = DemoLaunch.game } }
     .fullScreenCover(item: $analysing) { game in
-      AnalyzingView(game: game, depth: depth) { review in
+      AnalyzingView(game: game, depth: depth, userSide: userSide(in: game.info)) { review in
         save(review)
         analysing = nil
         path.append(.summary(review))
@@ -90,7 +90,16 @@ struct HomeView: View {
   }
 
   private func isFlipped(_ review: GameReview) -> Bool {
-    !username.isEmpty && review.game.info.black.caseInsensitiveCompare(username) == .orderedSame
+    (review.userSide ?? userSide(in: review.game.info)) == .black
+  }
+
+  /// Which side the user played, matched by their chess.com username (case-insensitive).
+  private func userSide(in info: GameInfo) -> Side? {
+    let name = username.trimmingCharacters(in: .whitespaces)
+    guard !name.isEmpty else { return nil }
+    if info.white.caseInsensitiveCompare(name) == .orderedSame { return .white }
+    if info.black.caseInsensitiveCompare(name) == .orderedSame { return .black }
+    return nil
   }
 }
 

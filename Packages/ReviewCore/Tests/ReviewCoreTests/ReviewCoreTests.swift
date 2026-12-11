@@ -147,7 +147,7 @@ struct ReviewTests {
       nf6.fenAfter: PositionAnalysis(lines: [EngineLine(score: .mate(1), pv: ["h5f7"])], depth: 18),
     ])
 
-    let review = try await ReviewRunner(evaluator: fake, depth: 18).review(game)
+    let review = try await ReviewRunner(evaluator: fake, depth: 18, userSide: .black).review(game)
     let move = review.moves[5]
     #expect(move.classification == .blunder)
     #expect(move.bestMoveSAN == "g6")
@@ -169,7 +169,7 @@ struct ReviewTests {
       ply: ply, classification: .blunder,
       before: PositionAnalysis(lines: [EngineLine(score: .cp(250), pv: ["f3d4"])], depth: 18),
       after: PositionAnalysis(lines: [EngineLine(score: .cp(-90), pv: ["h6g5"])], depth: 18),
-      evalAfter: .cp(-90)))
+      evalAfter: .cp(-90), userSide: .white))
     #expect(ex.reasons.contains("You moved your knight to g5, where it can be taken for free."))
     #expect(ex.reasons.contains { $0.contains("you lose a knight") })
   }
@@ -203,7 +203,7 @@ struct MissedMateTests {
     let out = MoveClassifier.classify(.init(ply: ply, before: beforeAnalysis, evalAfter: evalAfter,
                                             previousPly: nil, previousClassification: nil))
     let ex = Explainer.explain(.init(ply: ply, classification: out.classification,
-                                     before: beforeAnalysis, after: afterAnalysis, evalAfter: evalAfter))
+                                     before: beforeAnalysis, after: afterAnalysis, evalAfter: evalAfter, userSide: .white))
     return (out, ex)
   }
 
@@ -220,5 +220,42 @@ struct MissedMateTests {
   @Test func slowerMateIsNotAMiss() {
     let (out, _) = review(evalAfter: .mate(3))
     #expect(out.classification != .miss)
+  }
+}
+
+@Suite("Perspective")
+struct PerspectiveTests {
+  // Same hanging-knight blunder by White, but the app's user played Black.
+  let ply = Ply(index: 0, moveNumber: 1, side: .white, san: "Ng5", uci: "f3g5",
+                fenBefore: "4k3/8/7p/8/8/5N2/8/4K3 w - - 0 1", fenAfter: "4k3/8/7p/6N1/8/8/8/4K3 b - - 1 1")
+
+  func explain(user: Side?) -> Explanation {
+    Explainer.explain(.init(
+      ply: ply, classification: .blunder,
+      before: PositionAnalysis(lines: [EngineLine(score: .cp(250), pv: ["f3d4"])], depth: 18),
+      after: PositionAnalysis(lines: [EngineLine(score: .cp(-90), pv: ["h6g5"])], depth: 18),
+      evalAfter: .cp(-90), userSide: user))
+  }
+
+  @Test func opponentsMistakeIsToldFromYourSide() throws {
+    let ex = explain(user: .black)
+    #expect(ex.reasons.contains("White moved their knight to g5, where it can be taken for free."))
+    let line = try #require(ex.playedLine)
+    #expect(line.steps[1].narration == "You play hxg5, taking White's knight.")
+    #expect(line.steps.last?.materialSwing == 3)       // +3 is good for *you* (Black)
+    #expect(line.summary.contains("you win a knight"))
+  }
+
+  @Test func unknownUserNamesBothSidesByColour() throws {
+    let line = try #require(explain(user: nil).playedLine)
+    #expect(line.steps[1].narration == "Black plays hxg5, taking White's knight.")
+    #expect(line.summary.contains("White loses a knight"))
+  }
+
+  @Test func wrongSideMoveIsRejected() {
+    // A black move can't be applied when it's White's turn: that's how stale engine
+    // output from a different position gets caught.
+    #expect(MoveApplier.isLegalLine(["h6h5"], from: ply.fenBefore) == false)
+    #expect(MoveApplier.isLegalLine(["f3g5", "h6g5"], from: ply.fenBefore))
   }
 }

@@ -21,11 +21,13 @@ struct CoachCard: View {
         }
         ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) {
           if move.explanation.playedLine != nil, move.classification.isError || move.explanation.bestLine == nil {
-            lineButton(move.classification.isError ? "Show what happens" : "Show the follow-up", icon: "play.fill", kind: .played,
+            lineButton(move.classification.isError ? (model.isOpponentMove ? "How to punish it" : "Show what happens") : "Show the follow-up",
+                       icon: "play.fill", kind: .played,
                        tint: move.classification.isError ? Classification.blunder.color : Theme.accent)
           }
           if let best = move.explanation.bestLine?.steps.first {
-            lineButton("Show best: \(best.san)", icon: "star.fill", kind: .best, tint: Theme.accent)
+            lineButton(model.isOpponentMove ? "They should have played \(best.san)" : "Show best: \(best.san)",
+                       icon: "star.fill", kind: .best, tint: Theme.accent)
           }
         } }
         ForEach(Array(move.explanation.reasons.enumerated()), id: \.offset) { _, reason in
@@ -67,7 +69,8 @@ struct LineExplorerCard: View {
     if let e = model.exploring {
       VStack(alignment: .leading, spacing: 10) {
         HStack {
-          Label(e.kind == .played ? "What happens next" : "The better plan",
+          Label(e.kind == .played ? "What happens next"
+                : (model.isOpponentMove ? "What \(model.currentMove?.ply.side.name ?? "they") should have played" : "The better plan"),
                 systemImage: e.kind == .played ? "play.fill" : "star.fill")
             .font(.headline)
             .foregroundStyle(e.kind == .played ? Classification.mistake.color : Theme.accent)
@@ -91,7 +94,7 @@ struct LineExplorerCard: View {
           .frame(maxHeight: 190)
           .onChange(of: e.step) { _, s in withAnimation { proxy.scrollTo(max(s, 0), anchor: .center) } }
         }
-        Text("Use ◀ ▶ below to step through. The red arrow shows the opponent's next move.")
+        Text("Use ◀ ▶ to step through. Green arrows are \(model.materialOwner == "you" ? "your" : model.materialOwner + "'s") moves, red arrows the other side's. +/− is material for \(model.materialOwner).")
           .font(.caption).foregroundStyle(Theme.textSecondary)
       }
       .frame(maxWidth: .infinity, alignment: .leading)

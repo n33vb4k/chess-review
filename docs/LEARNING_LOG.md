@@ -84,6 +84,33 @@ case (back-rank mate missed while +12) so the gap can't quietly come back.
 
 ---
 
+## 2026-12-11: first real game on the phone
+
+Two bugs found within minutes of using a real game. Neither was caught by tests or
+the simulator demo.
+
+**1. "The better plan loses a queen?!"** A recommended line ended at net −8 for the
+side it was recommended to. That's impossible for a best move, so the data had to be
+wrong, not the chess. Reading the engine wrapper showed it emits each output line from
+a separate Task (so order isn't guaranteed), and ChessKit doesn't check whose turn it
+is. Fix: validate engine output where it enters (legal from *this* position, deepest
+wins). ADR 0008.
+
+**2. "Who is 'you'?"** The narration called the mover "you", which reads backwards on
+the opponent's moves. Fix: a `Voice` type, plus the user's side from their username.
+ADR 0009.
+
+**Also:** the simulator check first showed the *old* build, because setting the
+personal bundle ID made it a different app on the simulator. Check you're testing what
+you think you're testing.
+
+**Lessons.**
+- An impossible result is a gift: it proves a bug exists and narrows where to look.
+- Validate data at boundaries instead of trusting a library's ordering guarantees.
+- Real users find the gaps that synthetic tests can't. Ship early, look at real output.
+
+---
+
 ## Ideas for next time
 - Tap a point on the eval graph to jump to that move.
 - Live analysis: make your own moves on the board and have the engine evaluate them.

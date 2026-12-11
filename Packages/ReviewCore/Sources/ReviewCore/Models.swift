@@ -197,6 +197,9 @@ public struct GameReview: Codable, Hashable, Sendable {
   public var moves: [MoveReview]
   public var startEval: Score
   public var depth: Int
+  /// Which side the app's user played (nil if unknown). Optional so reviews saved before
+  /// this field existed still decode.
+  public var userSide: Side? = nil
 
   public func accuracy(for side: Side) -> Double {
     Accuracy.gameAccuracy(moves.filter { $0.ply.side == side }.map(\.accuracy))

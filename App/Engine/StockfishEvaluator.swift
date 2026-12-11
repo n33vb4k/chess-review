@@ -40,6 +40,9 @@ actor StockfishEvaluator: PositionEvaluator {
   private var pending: CheckedContinuation<PositionAnalysis, Error>?
   private var requestID = 0
   private var sideToMove: Side = .white
+  private var currentFEN = ""
+  private var currentDepth = 0
+  private var retried = false
   private var latest: [Int: (line: EngineLine, depth: Int)] = [:]
 
   func analyse(fen: String, depth: Int, lines: Int) async throws -> PositionAnalysis {
@@ -49,6 +52,9 @@ actor StockfishEvaluator: PositionEvaluator {
     let id = requestID
     latest = [:]
     sideToMove = Position(fen: fen)?.sideToMove ?? .white
+    currentFEN = fen
+    currentDepth = depth
+    retried = false
 
     return try await withCheckedThrowingContinuation { continuation in
       pending = continuation
@@ -104,7 +110,13 @@ actor StockfishEvaluator: PositionEvaluator {
       // Bound scores are mid-search guesses ("at least / at most"); skip them.
       if raw.lowerbound == true || raw.upperbound == true { return }
       guard let score = whitePOV(raw) else { return }
-      latest[info.multipv ?? 1] = (EngineLine(score: score, pv: pv), depth)
+      let slot = info.multipv ?? 1
+      // The engine wrapper delivers each output line through its own Task, so lines can
+      // arrive out of order, even from the previous search. Only keep a line if it's at
+      // least as deep as what we have AND legal from the position we actually asked about.
+      if let existing = latest[slot], existing.depth > depth { return }
+      guard MoveApplier.isLegalLine(pv, from: currentFEN) else { return }
+      latest[slot] = (EngineLine(score: score, pv: pv), depth)
 
     case .bestmove:
       finish()
@@ -116,6 +128,17 @@ actor StockfishEvaluator: PositionEvaluator {
 
   private func finish() {
     guard let continuation = pending else { return }
+    // Nothing usable arrived (all lines filtered out): search once more rather than
+    // returning an empty result that would be read as "equal position".
+    if latest[1] == nil, !retried {
+      retried = true
+      let fen = currentFEN, depth = currentDepth
+      Task {
+        await engine.send(command: .position(.fen(fen)))
+        await engine.send(command: .go(depth: depth))
+      }
+      return
+    }
     pending = nil
     let lines = latest.keys.sorted().compactMap { latest[$0]?.line }
     let depth = latest[1]?.depth ?? 0

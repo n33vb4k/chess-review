@@ -8,10 +8,16 @@ import ChessKit
 /// the loss actually happens.
 public enum LineNarrator {
 
-  /// - Parameters:
-  ///   - you: the player whose move is being reviewed; the narration says "you"/"your" for them.
-  ///   - maxPlies: hard cap on how much of the engine line to look at.
+  /// Convenience: count material for `you`, and call that side "you".
   public static func narrate(fen: String, uci: [String], you: Side, maxPlies: Int = 10) -> Line? {
+    narrate(fen: fen, uci: uci, perspective: you, voice: Voice(user: you), maxPlies: maxPlies)
+  }
+
+  /// - Parameters:
+  ///   - perspective: whose material the running count is for (+3 = good for that side).
+  ///   - voice: who is "you" in the sentences.
+  ///   - maxPlies: hard cap on how much of the engine line to look at.
+  public static func narrate(fen: String, uci: [String], perspective you: Side, voice: Voice, maxPlies: Int = 10) -> Line? {
     guard var position = Position(fen: fen), !uci.isEmpty else { return nil }
     let startBalance = balance(BoardGeometry(position), for: you)
 
@@ -26,7 +32,7 @@ public enum LineNarrator {
       let mover = move.piece.color
       let swing = balance(geo, for: you) - startBalance
 
-      var sentence = describe(move, mover: mover, you: you)
+      var sentence = describe(move, mover: mover, voice: voice)
       var lost: [Piece.Kind] = [], won: [Piece.Kind] = []
       if case .capture(let victim) = move.result {
         if victim.color == you { lost.append(victim.kind) } else { won.append(victim.kind) }
@@ -42,7 +48,7 @@ public enum LineNarrator {
         let landed = Piece(move.promotedPiece?.kind ?? move.piece.kind, color: mover, square: move.end)
         let targets = geo.valuableTargets(of: landed)
         if targets.count >= 2 {
-          let names = targets.map { "\(owner($0.color, you)) \($0.kind.name)" }
+          let names = targets.map { "\(voice.poss($0.color)) \($0.kind.name)" }
           sentence += " It attacks \(joined(names)) at the same time."
         }
       }
@@ -70,7 +76,7 @@ public enum LineNarrator {
     let youWon = wonAt.prefix(steps.count).flatMap { $0 }
     return Line(startFEN: fen, steps: steps, summary: summary(
       lost: youLost, won: youWon,
-      net: steps.last?.materialSwing ?? 0, mateBy: mateBy, you: you, plies: steps.count))
+      net: steps.last?.materialSwing ?? 0, mateBy: mateBy, side: you, voice: voice, plies: steps.count))
   }
 
   // MARK: - Helpers
@@ -79,14 +85,11 @@ public enum LineNarrator {
     geo.material(of: side) - geo.material(of: side.opposite)
   }
 
-  static func owner(_ color: Side, _ you: Side) -> String { color == you ? "your" : "their" }
-
-  static func describe(_ move: Move, mover: Side, you: Side) -> String {
-    let subject = mover == you ? "You play" : "\(mover.name) plays"
-    var s = "\(subject) \(move.san)"
+  static func describe(_ move: Move, mover: Side, voice: Voice) -> String {
+    var s = "\(voice.subject(mover)) \(voice.verb(mover, "play")) \(move.san)"
     switch move.result {
     case .capture(let victim):
-      s += mover == you ? ", taking their \(victim.kind.name)." : ", taking your \(victim.kind.name)."
+      s += ", taking \(voice.poss(victim.color)) \(victim.kind.name)."
     case .castle:
       s += ", castling."
     case .move:
@@ -130,19 +133,20 @@ public enum LineNarrator {
     if let best { steps[best.index].isKeyMoment = true }
   }
 
-  static func summary(lost: [Piece.Kind], won: [Piece.Kind], net: Int, mateBy: Side?, you: Side, plies: Int) -> String {
+  static func summary(lost: [Piece.Kind], won: [Piece.Kind], net: Int, mateBy: Side?, side: Side, voice: Voice, plies: Int) -> String {
+    let who = voice.subj(side)
     if let mateBy {
-      return mateBy == you ? "This line ends in checkmate for you." : "This line ends with you getting checkmated."
+      return mateBy == side ? "This line ends in checkmate for \(who)." : "This line ends with \(who) getting checkmated."
     }
     let moves = plies == 1 ? "1 move" : "\(plies) moves"
     func list(_ kinds: [Piece.Kind]) -> String { joined(countedNames(kinds)) }
     if net < 0 {
-      var s = "Over the next \(moves) you lose \(list(lost))"
-      if !won.isEmpty { s += " and only get \(list(won)) back" }
+      var s = "Over the next \(moves) \(who) \(voice.verb(side, "lose")) \(list(lost))"
+      if !won.isEmpty { s += " and only \(voice.verb(side, "get")) \(list(won)) back" }
       return s + " (net −\(-net))."
     }
     if net > 0 {
-      var s = "Over the next \(moves) you win \(list(won))"
+      var s = "Over the next \(moves) \(who) \(voice.verb(side, "win")) \(list(won))"
       if !lost.isEmpty { s += " for \(list(lost))" }
       return s + " (net +\(net))."
     }

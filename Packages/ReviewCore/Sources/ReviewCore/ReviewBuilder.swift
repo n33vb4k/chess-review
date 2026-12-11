@@ -11,10 +11,12 @@ public protocol PositionEvaluator: Sendable {
 public struct ReviewRunner: Sendable {
   public var evaluator: any PositionEvaluator
   public var depth: Int
+  public var userSide: Side?
 
-  public init(evaluator: any PositionEvaluator, depth: Int) {
+  public init(evaluator: any PositionEvaluator, depth: Int, userSide: Side? = nil) {
     self.evaluator = evaluator
     self.depth = depth
+    self.userSide = userSide
   }
 
   /// - Parameter progress: called with values 0...1 as positions are analysed.
@@ -26,7 +28,7 @@ public struct ReviewRunner: Sendable {
       analyses.append(try await analyse(fen))
       await progress(Double(i + 1) / Double(fens.count))
     }
-    return ReviewBuilder.build(game: game, analyses: analyses, depth: depth)
+    return ReviewBuilder.build(game: game, analyses: analyses, depth: depth, userSide: userSide)
   }
 
   /// Positions that are already over (mate/stalemate) don't need the engine.
@@ -41,7 +43,7 @@ public struct ReviewRunner: Sendable {
 
 /// Pure function from (game, engine output) to a review. No async, no engine: easy to test.
 public enum ReviewBuilder {
-  public static func build(game: LoadedGame, analyses: [PositionAnalysis], depth: Int) -> GameReview {
+  public static func build(game: LoadedGame, analyses: [PositionAnalysis], depth: Int, userSide: Side? = nil) -> GameReview {
     precondition(analyses.count == game.plies.count + 1, "need one analysis per position")
     var reviews: [MoveReview] = []
 
@@ -55,7 +57,7 @@ public enum ReviewBuilder {
 
       let explanation = Explainer.explain(.init(
         ply: ply, classification: graded.classification,
-        before: before, after: after, evalAfter: after.score))
+        before: before, after: after, evalAfter: after.score, userSide: userSide))
 
       let bestUCI = before.bestMove
       reviews.append(MoveReview(
@@ -70,7 +72,7 @@ public enum ReviewBuilder {
         explanation: explanation
       ))
     }
-    return GameReview(game: game, moves: reviews, startEval: analyses[0].score, depth: depth)
+    return GameReview(game: game, moves: reviews, startEval: analyses[0].score, depth: depth, userSide: userSide)
   }
 
   static func san(of uci: String, fen: String) -> String? {
