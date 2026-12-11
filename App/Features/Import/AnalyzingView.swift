@@ -1,5 +1,6 @@
 import ReviewCore
 import SwiftUI
+import UIKit
 
 /// Runs the engine over the whole game and reports progress.
 @MainActor
@@ -15,10 +16,20 @@ final class AnalysisModel {
     let runner = ReviewRunner(evaluator: StockfishEvaluator.shared, depth: depth, userSide: userSide)
     task = Task {
       do {
-        let review = try await runner.review(game) { value in
-          await MainActor.run { self.progress = value }
+        // A timeout usually means iOS paused the app (phone locked). The engine has been
+        // reset and finished positions are cached, so retrying just carries on.
+        var attempt = 0
+        while true {
+          do {
+            let review = try await runner.review(game) { value in
+              await MainActor.run { self.progress = value }
+            }
+            onDone(review)
+            return
+          } catch EngineError.timedOut where attempt < 2 {
+            attempt += 1
+          }
         }
-        onDone(review)
       } catch is CancellationError {
       } catch {
         self.error = error.localizedDescription
@@ -53,6 +64,8 @@ struct AnalyzingView: View {
           .padding(.horizontal, 40)
         Text("Stockfish is analysing \(game.plies.count) moves at depth \(depth)… \(Int(model.progress * 100))%")
           .font(.subheadline).foregroundStyle(Theme.textSecondary)
+        Text("Keep the app open. The screen stays on until it's done.")
+          .font(.caption).foregroundStyle(Theme.textSecondary.opacity(0.7))
       }
       Spacer()
       Button("Cancel") { model.cancel(); onCancel() }
@@ -61,7 +74,12 @@ struct AnalyzingView: View {
     }
     .frame(maxWidth: .infinity)
     .background(Theme.background)
-    .onAppear(perform: start)
+    .onAppear {
+      // Stop the phone auto-locking mid-analysis (locking pauses Stockfish).
+      UIApplication.shared.isIdleTimerDisabled = true
+      start()
+    }
+    .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
   }
 
   private func start() {

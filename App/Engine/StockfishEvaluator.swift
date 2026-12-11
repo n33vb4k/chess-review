@@ -32,9 +32,17 @@ enum EngineError: LocalizedError {
 actor StockfishEvaluator: PositionEvaluator {
   static let shared = StockfishEvaluator()
 
-  private let engine = Engine(type: .stockfish, loggingEnabled: ProcessInfo.processInfo.environment["CR_ENGINE_LOG"] == "1")
+  private var engine = StockfishEvaluator.makeEngine()
   private var readerTask: Task<Void, Never>?
   private var isReady = false
+
+  /// Finished results, keyed by depth + position. If analysis is interrupted (e.g. the phone
+  /// locks) a retry skips everything already done instead of starting from scratch.
+  private var cache: [String: PositionAnalysis] = [:]
+
+  private static func makeEngine() -> Engine {
+    Engine(type: .stockfish, loggingEnabled: ProcessInfo.processInfo.environment["CR_ENGINE_LOG"] == "1")
+  }
 
   // State for the one in-flight request.
   private var pending: CheckedContinuation<PositionAnalysis, Error>?
@@ -46,6 +54,14 @@ actor StockfishEvaluator: PositionEvaluator {
   private var latest: [Int: (line: EngineLine, depth: Int)] = [:]
 
   func analyse(fen: String, depth: Int, lines: Int) async throws -> PositionAnalysis {
+    let key = "\(depth)|\(fen)"
+    if let cached = cache[key] { return cached }
+    let result = try await search(fen: fen, depth: depth)
+    cache[key] = result
+    return result
+  }
+
+  private func search(fen: String, depth: Int) async throws -> PositionAnalysis {
     try await startIfNeeded()
 
     requestID += 1
@@ -148,8 +164,19 @@ actor StockfishEvaluator: PositionEvaluator {
   private func timeOut(_ id: Int) {
     guard id == requestID, let continuation = pending else { return }
     pending = nil
-    isReady = false  // force a restart next time
+    resetEngine()
     continuation.resume(throwing: EngineError.timedOut)
+  }
+
+  /// Throw the engine away and start clean next time. After iOS suspends the app (phone
+  /// locked), the old engine can be half-alive; reusing it is what left analysis stuck at 0%.
+  private func resetEngine() {
+    readerTask?.cancel()
+    readerTask = nil
+    let old = engine
+    Task { await old.stop() }
+    engine = Self.makeEngine()
+    isReady = false
   }
 
   /// UCI scores are from the side to move's point of view; we store White's.

@@ -111,6 +111,22 @@ you think you're testing.
 
 ---
 
+## 2026-12-11: phone locked mid-analysis
+
+Locking the phone made iOS suspend the app *and* Stockfish. On wake, the 45 s safety
+timeout fired straight away, and the code tried to reuse the half-alive engine, so the
+next review stuck at 0% until the app was killed.
+
+**Fixes:** keep the screen awake while analysing; on timeout throw the engine away and
+build a fresh one; cache finished positions, so an automatic retry carries on where it
+stopped instead of starting again.
+
+**Lessons.** Mobile apps get paused at any moment: design long-running work to be
+*resumable*, not just restartable. When recovering from a failure, start from a known
+clean state rather than trying to repair a component in an unknown state.
+
+---
+
 ## Ideas for next time
 - Tap a point on the eval graph to jump to that move.
 - Live analysis: make your own moves on the board and have the engine evaluate them.
