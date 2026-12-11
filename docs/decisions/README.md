@@ -14,3 +14,5 @@ instead of rewriting history.
 | [0005](0005-explanations.md) | Rule-based explanations that the engine line must confirm |
 | [0006](0006-release-builds.md) | Run in Release configuration |
 | [0007](0007-storage.md) | Store each review as one JSON blob in SwiftData |
+| [0008](0008-engine-output-validation.md) | Validate engine output before trusting it |
+| [0009](0009-perspective.md) | Explanations speak from the user's side |

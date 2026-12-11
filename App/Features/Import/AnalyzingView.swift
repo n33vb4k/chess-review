@@ -9,10 +9,10 @@ final class AnalysisModel {
   var error: String?
   private var task: Task<Void, Never>?
 
-  func start(game: LoadedGame, depth: Int, onDone: @escaping @MainActor (GameReview) -> Void) {
+  func start(game: LoadedGame, depth: Int, userSide: Side?, onDone: @escaping @MainActor (GameReview) -> Void) {
     error = nil
     progress = 0
-    let runner = ReviewRunner(evaluator: StockfishEvaluator.shared, depth: depth)
+    let runner = ReviewRunner(evaluator: StockfishEvaluator.shared, depth: depth, userSide: userSide)
     task = Task {
       do {
         let review = try await runner.review(game) { value in
@@ -32,6 +32,7 @@ final class AnalysisModel {
 struct AnalyzingView: View {
   let game: LoadedGame
   let depth: Int
+  let userSide: Side?
   var onDone: (GameReview) -> Void
   var onCancel: () -> Void
 
@@ -64,6 +65,6 @@ struct AnalyzingView: View {
   }
 
   private func start() {
-    model.start(game: game, depth: depth) { onDone($0) }
+    model.start(game: game, depth: depth, userSide: userSide) { onDone($0) }
   }
 }

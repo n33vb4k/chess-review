@@ -108,8 +108,20 @@ final class ReviewViewModel {
   /// While exploring, an arrow previews the *next* move so you can see it coming.
   private func nextLineArrow(_ step: LineStep?) -> [BoardArrow] {
     guard let step, let sq = BoardState.squares(ofUCI: step.uci) else { return [] }
-    let you = currentMove?.ply.side ?? .white
+    let you = review.userSide ?? currentMove?.ply.side ?? .white
     return [BoardArrow(from: sq.from, to: sq.to, color: step.side == you ? Theme.bestArrow : Theme.threatArrow)]
+  }
+
+  /// Is the move on screen the opponent's? (Only known when the user's side is known.)
+  var isOpponentMove: Bool {
+    guard let user = review.userSide, let move = currentMove else { return false }
+    return move.ply.side != user
+  }
+
+  /// Whose material the +/− chips count.
+  var materialOwner: String {
+    if review.userSide != nil { return "you" }
+    return currentMove?.ply.side.name ?? "White"
   }
 
   /// The evaluation for the eval bar (White's point of view).

@@ -140,12 +140,27 @@ public extension Side {
   var name: String { self == .white ? "White" : "Black" }
 }
 
+public extension MoveApplier {
+  /// True if every move of `uci` can be played, in order, from `fen`.
+  static func isLegalLine(_ uci: [String], from fen: String) -> Bool {
+    guard var position = Position(fen: fen) else { return false }
+    for lan in uci {
+      guard let (_, next) = apply(lan, to: position) else { return false }
+      position = next
+    }
+    return true
+  }
+}
+
 /// Applies a UCI move ("e7e8q") to a position using ChessKit's legal-move rules.
 public enum MoveApplier {
   public static func apply(_ uci: String, to position: Position) -> (move: Move, position: Position)? {
     guard uci.count >= 4 else { return nil }
     let chars = Array(uci)
     let from = Square(String(chars[0...1])), to = Square(String(chars[2...3]))
+    // ChessKit's Board doesn't check whose turn it is, so we do: a move for the wrong side
+    // means the line doesn't belong to this position (see docs/decisions/0008).
+    guard position.piece(at: from)?.color == position.sideToMove else { return nil }
     var board = Board(position: position)
     guard var move = board.move(pieceAt: from, to: to) else { return nil }
     if case .promotion(let pending) = board.state {
