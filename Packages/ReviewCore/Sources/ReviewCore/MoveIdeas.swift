@@ -24,6 +24,11 @@ public enum MoveIdeas {
     let ideas = ideas(move: move, before: BoardGeometry(before), after: BoardGeometry(after), recapture: recapture, voice: voice)
     guard !ideas.isEmpty else { return nil }
     let subject = voice.subject(side)
+    // "You develop the knight and attack the pawn on e5." reads well; but when the first
+    // idea already has a clause ("…, but the knight can be taken"), a second sentence is clearer.
+    if ideas.count >= 2, ideas[0].contains(",") {
+      return "\(subject) \(ideas[0]). \(subject) also \(ideas[1])."
+    }
     return "\(subject) \(LineNarrator.joined(Array(ideas.prefix(2))))."
   }
 
@@ -46,7 +51,7 @@ public enum MoveIdeas {
         out.append("\(v("take")) back the \(victim.kind.name)")
       } else if after.isLoose(Piece(kind, color: side, square: move.end)),
                 BoardGeometry.value(kind) > BoardGeometry.value(victim.kind) {
-        out.append("\(v("grab")) the \(victim.kind.name), but the \(kind.name) can be taken back")
+        out.append("\(v("grab")) the \(victim.kind.name), but the \(kind.name) can be taken there")
       } else if before.attackers(of: move.end, by: them).isEmpty {
         out.append("\(v("win")) a free \(victim.kind.name)")
       } else {

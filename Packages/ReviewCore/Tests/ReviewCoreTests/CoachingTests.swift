@@ -46,6 +46,13 @@ struct MoveIdeasTests {
     #expect(s == "You take back the knight.")
   }
 
+  @Test func clauseThenThreatBecomesTwoSentences() {
+    // Nxf7 from the demo game: grabs a pawn on a square the king covers, and forks Qg5/Rh8.
+    let fen = "r1b1kbnr/pppp1ppp/8/4N1q1/2BnP3/8/PPPP1PPP/RNBQK2R w KQkq - 1 5"
+    let s = MoveIdeas.describe(fen: fen, uci: "e5f7", voice: Voice(user: .white))
+    #expect(s == "You grab the pawn, but the knight can be taken there. You also attack the queen on g5 and the rook on h8 at once.")
+  }
+
   @Test func checkmateTrumpsEverything() {
     let fen = "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1"
     #expect(MoveIdeas.describe(fen: fen, uci: "a1a8", voice: you) == "You deliver checkmate.")
