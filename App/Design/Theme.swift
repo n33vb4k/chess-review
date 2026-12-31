@@ -14,6 +14,8 @@ enum Theme {
   static let darkSquare = Color(hex: 0x739552)
   static let lastMove = Color(hex: 0xF5F682).opacity(0.55)
   static let bestArrow = Color(hex: 0x81B64C).opacity(0.85)
+  static let selected = Color(hex: 0xF5F682).opacity(0.7)
+  static let coach = Color(hex: 0xF0E6D2)          // coach speech bubble
   static let threatArrow = Color(hex: 0xE0533F).opacity(0.85)
 }
 
