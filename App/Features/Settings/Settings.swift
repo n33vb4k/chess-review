@@ -4,11 +4,15 @@ import SwiftUI
 enum SettingsKey {
   static let depth = "engineDepth"
   static let username = "username"
+  static let sounds = "soundsOn"
+  static let haptics = "hapticsOn"
 }
 
 struct SettingsView: View {
   @AppStorage(SettingsKey.depth) private var depth = 16
   @AppStorage(SettingsKey.username) private var username = ""
+  @AppStorage(SettingsKey.sounds) private var sounds = true
+  @AppStorage(SettingsKey.haptics) private var haptics = true
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
@@ -22,6 +26,15 @@ struct SettingsView: View {
           Text("You")
         } footer: {
           Text("Used to show the board from your side. Never leaves the phone.")
+        }
+        Section {
+          Toggle("Move sounds", isOn: $sounds)
+            .onChange(of: sounds) { _, on in if on { SoundPlayer.shared.play(.capture) } }
+          Toggle("Haptics", isOn: $haptics)
+        } header: {
+          Text("Feel")
+        } footer: {
+          Text("Sounds follow the silent switch.")
         }
         Section {
           Picker("Engine depth", selection: $depth) {
