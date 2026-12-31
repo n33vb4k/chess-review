@@ -53,8 +53,24 @@ actor StockfishEvaluator: PositionEvaluator {
   private var retried = false
   private var latest: [Int: (line: EngineLine, depth: Int)] = [:]
 
+  // One search at a time. Actors are *re-entrant*: while `analyse` is suspended waiting
+  // for Stockfish, a second caller can enter and would overwrite `pending`. That was
+  // fine when only the full review used the engine; live analysis in the sandbox calls
+  // it too, so callers now queue here.
+  private var busy = false
+  private var waiters: [CheckedContinuation<Void, Never>] = []
+
   func analyse(fen: String, depth: Int, lines: Int) async throws -> PositionAnalysis {
     let key = "\(depth)|\(fen)"
+    if let cached = cache[key] { return cached }
+    while busy { await withCheckedContinuation { waiters.append($0) } }
+    busy = true
+    defer {
+      busy = false
+      if !waiters.isEmpty { waiters.removeFirst().resume() }
+    }
+    // A caller that gave up while queued (e.g. you already moved on) doesn't search.
+    try Task.checkCancellation()
     if let cached = cache[key] { return cached }
     let result = try await search(fen: fen, depth: depth)
     cache[key] = result
