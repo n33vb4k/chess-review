@@ -127,8 +127,49 @@ clean state rather than trying to repair a component in an unknown state.
 
 ---
 
+## 2026-12-31: a coach, not a report (sounds, retry, sandbox, sharing)
+
+Goal: make the review feel like being *taught*, the way a good game-review tool does,
+instead of being handed a report. Before building, I looked at what makes those tools easy to
+follow. It's mostly order and interaction, not cleverer analysis:
+
+1. **Say what the move is *for* before you grade it.** "You develop the knight and
+   attack the pawn on e5" before "Best". → `MoveIdeas`, shown first in a coach speech bubble.
+2. **Explain lines one move at a time.** A wall of text about a 6-move line is hard to
+   follow. Press ▶ and the coach explains *this* move. → The line walkthrough uses
+   `MoveIdeas` per step and flags the step that matters.
+3. **Make the user find it.** "Retry" on your own mistakes: find a better move, and it's
+   graded on the same scale as the review (`RetryJudge`, ADR 0011).
+4. **Let them poke at it.** Drag any piece to branch off ("what if…?") with live
+   Stockfish. → `Variation` + live analysis (ADR 0011).
+5. **Key moments.** Jump straight between the moves that mattered (`KeyMoments`).
+6. **Sound and feel.** Moves, captures and checks you can hear, plus a chime only for
+   standout moves (ADR 0010). Synthesised in code, so there are no borrowed assets.
+7. **Sharing.** Annotated PGN (opens in any chess app with grades and best moves), the
+   current move as text, a board image, or your own sandbox line.
+
+**Bug caught before it shipped: actor re-entrancy.** Swift actors stop two pieces of
+code touching state *at the same instant*, but while one call is suspended at an `await`,
+another call can run. The engine actor stored "the request in flight" in one variable,
+so a second caller (live analysis) would have overwritten it and left the first caller
+waiting forever. That was harmless while only the full review used the engine. Fix: a
+small queue inside the actor. **Lesson:** "it's an actor, so it's thread-safe" is only
+half true. Any state that has to stay consistent *across* an `await` needs its own protection.
+
+**Design choice: compute instead of store.** Coach ideas are worked out from the two
+positions whenever they're shown, not saved in the review JSON. Old saved reviews get
+them for free, and there's no migration. The rule of thumb: store what's expensive or
+impossible to recompute (engine output), and derive everything else.
+
+**Lesson about my own process:** I committed once with a failing test because my
+`grep` filter hid the failure line. Now I check the final "Test run … passed" line, not the
+absence of errors.
+
+---
+
 ## Ideas for next time
 - Tap a point on the eval graph to jump to that move.
-- Live analysis: make your own moves on the board and have the engine evaluate them.
+- Piece picker for under-promotion in the sandbox.
+- Coach voice (text-to-speech of the coach bubble, `AVSpeechSynthesizer`).
 - "Your common mistakes" across saved games (would need ADR 0007 revisited).
 - Opening names ("Italian Game") from a small ECO table, and a "Book" grade.

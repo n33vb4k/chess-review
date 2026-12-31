@@ -8,12 +8,22 @@ No servers, no accounts, no network calls.
 |---|---|---|
 | ![](docs/images/summary.png) | ![](docs/images/review.png) | ![](docs/images/explore.png) |
 
+| Coach | Retry your mistake | Try your own moves |
+|---|---|---|
+| ![](docs/images/coach.png) | ![](docs/images/retry.png) | ![](docs/images/sandbox.png) |
+
 ## Using it
 
 1. In the chess.com app, open a finished game → **Share → PGN → Copy**.
 2. In Chess Review tap **+**, then **Paste from clipboard → Review game**.
 3. Read the summary, then **Start Review** and step through with ◀ ▶.
-4. On any mistake, tap **Show what happens** to play out the punishment move by move (the material column shows the exact moment you lose something), or **Show best** to see the better plan.
+4. The coach explains each move in plain words (what it's *for*, then its grade and why). Use **Next key moment** to jump between the moves that mattered.
+5. On your own mistakes tap **Retry** and try to find a better move yourself.
+6. **Show what happens** plays out the punishment move by move, and **Explain best** walks through the better plan. Press ▶ and the coach explains each move.
+7. **Drag any piece** (or tap it, then tap a square) to try your own idea. Stockfish evaluates every position live and shows its best line.
+8. **Share** (top right): this move, a board image, your own line, or the whole game as an annotated PGN.
+
+Moves, captures, checks and standout moves have sounds and haptics (Settings → Feel).
 
 Set your chess.com username in ⚙︎ Settings so games where you're Black are shown from your side.
 

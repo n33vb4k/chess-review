@@ -59,8 +59,10 @@ engine could be swapped (a different engine, or a fake in tests) without touchin
    count. Pattern checks (loose pieces, forks, checks) choose the wording, but only when
    the engine line confirms them.
 5. **Store.** The `GameReview` is encoded to JSON and saved with SwiftData.
-6. **Show.** `ReviewViewModel` holds "which move am I on" and "am I exploring a line", and
-   computes a `BoardState` for the board to draw.
+6. **Show.** `ReviewViewModel` holds "which move am I on" and which mode the screen is in
+   (game → engine line → sandbox → retry), and computes a `BoardState` for the board to
+   draw. Sandbox and retry ask `StockfishEvaluator` for fresh evaluations; the actor queues
+   requests (ADR 0011).
 
 ## Key types
 
@@ -75,6 +77,11 @@ engine could be swapped (a different engine, or a fake in tests) without touchin
 | `StockfishEvaluator` | App | Actor that implements it with on-device Stockfish |
 | `ReviewViewModel` | App | Navigation and what the board shows |
 | `BoardState` | App | Plain data the board renders from |
+| `MoveIdeas` | ReviewCore | "What is this move for?" in one sentence, from two positions |
+| `Variation` | ReviewCore | Your own line in the sandbox (legal moves, branch/replace) |
+| `RetryJudge` / `KeyMoments` | ReviewCore | Grade a retry; pick the moves worth stopping on |
+| `SoundCue` | ReviewCore | Which sound a move makes; `SoundPlayer` (App) plays it |
+| `ReviewExport` | ReviewCore | Annotated PGN and share text |
 
 ## Concurrency
 
@@ -92,6 +99,7 @@ engine could be swapped (a different engine, or a fake in tests) without touchin
 App/
   ChessReviewApp.swift       entry point, SwiftData container
   Design/Theme.swift         colours, badge, button style
+  Audio/                     SoundPlayer (synthesised sounds + haptics)
   Engine/                    StockfishEvaluator
   Features/<Screen>/         one folder per screen
   Persistence/               SwiftData model
