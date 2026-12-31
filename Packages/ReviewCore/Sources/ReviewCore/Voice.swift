@@ -8,19 +8,19 @@ public struct Voice: Sendable, Hashable {
   public var user: Side?
   public init(user: Side?) { self.user = user }
 
-  func isYou(_ s: Side) -> Bool { s == user }
+  public func isYou(_ s: Side) -> Bool { s == user }
   /// "You" / "White" (sentence start)
-  func subject(_ s: Side) -> String { isYou(s) ? "You" : s.name }
+  public func subject(_ s: Side) -> String { isYou(s) ? "You" : s.name }
   /// "you" / "White" (mid-sentence)
-  func subj(_ s: Side) -> String { isYou(s) ? "you" : s.name }
+  public func subj(_ s: Side) -> String { isYou(s) ? "you" : s.name }
   /// "your" / "White's"
-  func poss(_ s: Side) -> String { isYou(s) ? "your" : "\(s.name)'s" }
+  public func poss(_ s: Side) -> String { isYou(s) ? "your" : "\(s.name)'s" }
   /// Possessive when the same side is already the subject: "you moved your…" / "White moved their…"
-  func own(_ s: Side) -> String { isYou(s) ? "your" : "their" }
+  public func own(_ s: Side) -> String { isYou(s) ? "your" : "their" }
   /// "Your" / "White's"
-  func Poss(_ s: Side) -> String { isYou(s) ? "Your" : "\(s.name)'s" }
+  public func Poss(_ s: Side) -> String { isYou(s) ? "Your" : "\(s.name)'s" }
   /// Verb agreement: "you play" / "White plays".
-  func verb(_ s: Side, _ base: String) -> String {
+  public func verb(_ s: Side, _ base: String) -> String {
     guard !isYou(s) else { return base }
     switch base {
     case "have": return "has"

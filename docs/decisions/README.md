@@ -16,3 +16,5 @@ instead of rewriting history.
 | [0007](0007-storage.md) | Store each review as one JSON blob in SwiftData |
 | [0008](0008-engine-output-validation.md) | Validate engine output before trusting it |
 | [0009](0009-perspective.md) | Explanations speak from the user's side |
+| [0010](0010-sounds.md) | Synthesise board sounds in code |
+| [0011](0011-sandbox-and-retry.md) | Move pieces yourself: sandbox, retry and live engine |

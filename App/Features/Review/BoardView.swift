@@ -16,10 +16,13 @@ struct BoardState: Equatable {
   var lastMove: (from: Square, to: Square)?
   var badge: Classification?
   var arrows: [BoardArrow] = []
+  /// Tap-to-move: the picked-up piece and where it can go.
+  var selected: Square? = nil
+  var targets: [Square] = []
 
   static func == (a: BoardState, b: BoardState) -> Bool {
     a.fen == b.fen && a.lastMove?.from == b.lastMove?.from && a.lastMove?.to == b.lastMove?.to
-      && a.badge == b.badge && a.arrows == b.arrows
+      && a.badge == b.badge && a.arrows == b.arrows && a.selected == b.selected && a.targets == b.targets
   }
 
   static func squares(ofUCI uci: String?) -> (from: Square, to: Square)? {
@@ -74,12 +77,25 @@ enum PieceTracker {
   }
 }
 
+/// Callbacks for moving pieces on the board. Nil = a read-only board (e.g. share image).
+struct BoardInteraction {
+  var tap: (Square) -> Void
+  var canDrag: (Square) -> Bool
+  var dragBegan: (Square) -> Void
+  var drop: (Square, Square) -> Void
+}
+
 struct BoardView: View {
   let state: BoardState
   var flipped = false
+  var interaction: BoardInteraction? = nil
 
   @State private var pieces: [TrackedPiece] = []
   @State private var nextID = 0
+  /// The piece being dragged and where the finger is.
+  @State private var drag: (from: Square, point: CGPoint)?
+  /// A dropped piece is already where it should be: don't slide it there from its old square.
+  @State private var skipNextAnimation = false
 
   var body: some View {
     GeometryReader { geo in
@@ -87,11 +103,15 @@ struct BoardView: View {
       let sq = size / 8
       ZStack(alignment: .topLeading) {
         squares(sq)
-        ForEach(pieces) { tracked in
+        targetDots(sq)
+        ForEach(shownPieces) { tracked in
+          let dragging = drag?.from == tracked.piece.square
           Image(assetName(tracked.piece))
             .resizable()
             .frame(width: sq, height: sq)
-            .position(center(tracked.piece.square, sq))
+            .scaleEffect(dragging ? 1.25 : 1)
+            .position(dragging ? drag!.point : center(tracked.piece.square, sq))
+            .zIndex(dragging ? 1 : 0)
         }
         arrows(sq)
         if let badge = state.badge, let to = state.lastMove?.to {
@@ -100,14 +120,25 @@ struct BoardView: View {
             .position(x: c.x + sq * 0.38, y: c.y - sq * 0.38)
             .transition(.scale.combined(with: .opacity))
             .id("\(state.fen)-badge")
+            .zIndex(2)
         }
       }
       .frame(width: size, height: size)
+      .contentShape(Rectangle())
+      .gesture(interaction == nil ? nil : dragGesture(sq))
+      .simultaneousGesture(interaction == nil ? nil : tapGesture(sq))
     }
     .aspectRatio(1, contentMode: .fit)
     .onAppear { update(animated: false) }
-    .onChange(of: state) { update(animated: true) }
+    .onChange(of: state) { update(animated: !skipNextAnimation); skipNextAnimation = false }
     .onChange(of: flipped) { update(animated: false) }
+  }
+
+  /// Before onAppear has run (e.g. when rendered straight to an image), draw from the FEN.
+  private var shownPieces: [TrackedPiece] {
+    if !pieces.isEmpty { return pieces }
+    let ps = Position(fen: state.fen)?.pieces ?? []
+    return ps.enumerated().map { TrackedPiece(id: -1 - $0.offset, piece: $0.element) }
   }
 
   private func update(animated: Bool) {
@@ -120,6 +151,39 @@ struct BoardView: View {
     } else {
       pieces = tracked
     }
+  }
+
+  // MARK: Gestures
+
+  private func tapGesture(_ sq: CGFloat) -> some Gesture {
+    SpatialTapGesture().onEnded { value in
+      if let s = squareAt(point: value.location, sq) { interaction?.tap(s) }
+    }
+  }
+
+  private func dragGesture(_ sq: CGFloat) -> some Gesture {
+    DragGesture(minimumDistance: 6)
+      .onChanged { value in
+        if drag == nil {
+          guard let from = squareAt(point: value.startLocation, sq), interaction?.canDrag(from) == true else { return }
+          interaction?.dragBegan(from)
+          drag = (from, value.location)
+        } else {
+          drag?.point = value.location
+        }
+      }
+      .onEnded { value in
+        guard let from = drag?.from else { return }
+        if let to = squareAt(point: value.location, sq), to != from, state.targets.contains(to) {
+          skipNextAnimation = true
+          drag = nil
+          interaction?.drop(from, to)
+        } else {
+          // Not a legal square: the piece springs back.
+          withAnimation(.spring(duration: 0.2)) { drag = nil }
+          if let to = squareAt(point: value.location, sq), to != from { interaction?.drop(from, to) }
+        }
+      }
   }
 
   // MARK: Drawing
@@ -136,6 +200,9 @@ struct BoardView: View {
               if let last = state.lastMove, last.from == square || last.to == square {
                 Rectangle().fill(Theme.lastMove)
               }
+              if state.selected == square {
+                Rectangle().fill(Theme.selected)
+              }
               coordinateLabels(square: square, row: row, col: col, isLight: isLight, sq: sq)
             }
             .frame(width: sq, height: sq)
@@ -143,6 +210,24 @@ struct BoardView: View {
         }
       }
     }
+  }
+
+  /// Dots on empty squares you can move to; rings around pieces you can take.
+  private func targetDots(_ sq: CGFloat) -> some View {
+    let occupied = Set((Position(fen: state.fen)?.pieces ?? []).map(\.square))
+    return ZStack {
+      ForEach(state.targets, id: \.self) { t in
+        Group {
+          if occupied.contains(t) {
+            Circle().stroke(Color.black.opacity(0.22), lineWidth: sq * 0.09).frame(width: sq * 0.9, height: sq * 0.9)
+          } else {
+            Circle().fill(Color.black.opacity(0.22)).frame(width: sq * 0.32, height: sq * 0.32)
+          }
+        }
+        .position(center(t, sq))
+      }
+    }
+    .allowsHitTesting(false)
   }
 
   @ViewBuilder
@@ -177,6 +262,12 @@ struct BoardView: View {
     let file = flipped ? 7 - col : col
     let rank = flipped ? row : 7 - row
     return Square("\(Array("abcdefgh")[file])\(rank + 1)")
+  }
+
+  private func squareAt(point: CGPoint, _ sq: CGFloat) -> Square? {
+    let col = Int(point.x / sq), row = Int(point.y / sq)
+    guard (0..<8).contains(col), (0..<8).contains(row), point.x >= 0, point.y >= 0 else { return nil }
+    return squareAt(row: row, col: col)
   }
 
   private func center(_ s: Square, _ sq: CGFloat) -> CGPoint {

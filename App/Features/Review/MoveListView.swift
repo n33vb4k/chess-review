@@ -24,7 +24,7 @@ struct MoveListView: View {
                 Text(move.ply.san).font(.subheadline.bold())
               }
               .padding(.horizontal, 6).padding(.vertical, 5)
-              .background(model.currentIndex == move.ply.index && model.exploring == nil ? Theme.panelRaised : .clear,
+              .background(model.currentIndex == move.ply.index && model.exploring == nil && model.sandbox == nil && model.retry == nil ? Theme.panelRaised : .clear,
                           in: RoundedRectangle(cornerRadius: 5))
             }
             .foregroundStyle(Theme.textPrimary)

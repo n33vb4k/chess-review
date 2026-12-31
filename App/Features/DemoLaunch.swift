@@ -6,7 +6,8 @@ import ReviewCore
 ///
 ///   CR_DEMO=1            analyse the built-in sample game on launch
 ///   CR_DEMO_PLY=8        jump straight into the review at that ply
-///   CR_DEMO_EXPLORE=best open the "played" or "best" line on that move
+///   CR_DEMO_EXPLORE=best open the "played" or "best" line on that move,
+///                        "retry" to retry it, or "sandbox" to try a move (Nf3) yourself
 ///
 /// Everything is gated on environment variables, which a normal tap-to-open launch never sets.
 @MainActor
@@ -27,6 +28,8 @@ enum DemoLaunch {
     switch env["CR_DEMO_EXPLORE"] {
     case "played": model.explore(.played)
     case "best": model.explore(.best)
+    case "retry": model.startRetry()
+    case "sandbox": model.startSandbox()
     default: break
     }
   }
